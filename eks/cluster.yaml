@@ -1,0 +1,82 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: hr-app-cluster
+  region: ap-south-1        # Mumbai — closest to Hyderabad
+  version: "1.29"
+  tags:
+    project: hr-app
+    env: production
+    owner: devops
+
+# ── Networking ─────────────────────────────────────────────────────────────────
+vpc:
+  cidr: 10.0.0.0/16
+  clusterEndpoints:
+    publicAccess: true
+    privateAccess: true
+
+# ── Node Groups ────────────────────────────────────────────────────────────────
+managedNodeGroups:
+
+  # General workload nodes (frontend + backend)
+  - name: app-nodes
+    instanceType: t3.medium
+    minSize: 2
+    maxSize: 5
+    desiredCapacity: 2
+    volumeSize: 20
+    volumeType: gp3
+    amiFamily: AmazonLinux2
+    labels:
+      role: app
+    tags:
+      nodegroup: app-nodes
+    iam:
+      withAddonPolicies:
+        autoScaler: true
+        cloudWatch: true
+        albIngress: true
+        ebs: true              # needed for PVC (EBS CSI driver)
+
+  # Database node (postgres — isolated)
+  - name: db-nodes
+    instanceType: t3.medium
+    minSize: 1
+    maxSize: 1
+    desiredCapacity: 1
+    volumeSize: 30
+    volumeType: gp3
+    amiFamily: AmazonLinux2
+    labels:
+      role: database
+    taints:
+      - key: dedicated
+        value: database
+        effect: NoSchedule
+    tags:
+      nodegroup: db-nodes
+
+# ── Addons ─────────────────────────────────────────────────────────────────────
+addons:
+  - name: vpc-cni
+    version: latest
+  - name: coredns
+    version: latest
+  - name: kube-proxy
+    version: latest
+  - name: aws-ebs-csi-driver        # required for PVC on EKS
+    version: latest
+    wellKnownPolicies:
+      ebsCSIController: true
+
+# ── CloudWatch logging ─────────────────────────────────────────────────────────
+cloudWatch:
+  clusterLogging:
+    enableTypes:
+      - api
+      - audit
+      - authenticator
+      - controllerManager
+      - scheduler

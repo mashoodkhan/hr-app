@@ -1,0 +1,17 @@
+# ── EKS version of PVC — uses ebs-gp3 StorageClass ───────────────────────────
+# No PersistentVolume needed — EBS CSI driver provisions it dynamically
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: hr-app
+  labels:
+    app: postgres
+    tier: database
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ebs-gp3        # dynamic EBS provisioning
+  resources:
+    requests:
+      storage: 20Gi

@@ -1,0 +1,99 @@
+# ── Tier 2: Application — Node.js/Express API ─────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hr-backend
+  namespace: hr-app
+  labels:
+    app: hr-backend
+    tier: application
+  annotations:
+    kubernetes.io/change-cause: "Initial deployment"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hr-backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0        # zero-downtime rolling update
+  template:
+    metadata:
+      labels:
+        app: hr-backend
+        tier: application
+    spec:
+      # Wait for postgres to be ready before scheduling
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z postgres-svc 5432; do
+                echo "Waiting for PostgreSQL…"; sleep 2;
+              done
+              echo "PostgreSQL is up!"
+      containers:
+        - name: hr-backend
+          image: your-registry/hr-backend:latest   # 🔧 replace with your image
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 3001
+          envFrom:
+            - configMapRef:
+                name: hr-app-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]   # drain in-flight requests
+
+---
+# ── Backend ClusterIP Service ─────────────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: hr-backend-svc
+  namespace: hr-app
+  labels:
+    app: hr-backend
+    tier: application
+spec:
+  selector:
+    app: hr-backend
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 3001
+      targetPort: 3001

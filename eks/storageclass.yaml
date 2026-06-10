@@ -1,0 +1,14 @@
+# ── EBS gp3 StorageClass (replaces 'standard' used in local k8s) ──────────────
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ebs-gp3
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer   # provision only when pod is scheduled
+reclaimPolicy: Retain                     # don't delete EBS volume on PVC delete
+parameters:
+  type: gp3
+  encrypted: "true"
+allowVolumeExpansion: true

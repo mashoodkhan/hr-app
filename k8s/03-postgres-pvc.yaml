@@ -1,0 +1,37 @@
+# ── Persistent Volume (hostPath — for local/minikube dev) ──────────────────────
+# For production: use StorageClass + dynamic provisioning (EBS, GCE PD, etc.)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgres-pv
+  labels:
+    app: postgres
+    tier: database
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: standard
+  hostPath:
+    path: /data/hr-postgres    # minikube / kind path
+    type: DirectoryOrCreate
+
+---
+# ── Persistent Volume Claim ────────────────────────────────────────────────────
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: hr-app
+  labels:
+    app: postgres
+    tier: database
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 5Gi

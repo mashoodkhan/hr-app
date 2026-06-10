@@ -1,0 +1,73 @@
+# ── Tier 1: Presentation — React + Nginx ──────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hr-frontend
+  namespace: hr-app
+  labels:
+    app: hr-frontend
+    tier: presentation
+  annotations:
+    kubernetes.io/change-cause: "Initial deployment"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hr-frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: hr-frontend
+        tier: presentation
+    spec:
+      containers:
+        - name: hr-frontend
+          image: your-registry/hr-frontend:latest   # 🔧 replace with your image
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 15
+
+---
+# ── Frontend NodePort Service (or change to LoadBalancer for cloud) ────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: hr-frontend-svc
+  namespace: hr-app
+  labels:
+    app: hr-frontend
+    tier: presentation
+spec:
+  selector:
+    app: hr-frontend
+  type: NodePort
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      nodePort: 30080      # access via http://<node-ip>:30080
